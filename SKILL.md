@@ -1,803 +1,484 @@
-# SKILL.md — Building with Pretext + Three.js in 2026
+# SKILL.md — Pretext + Three.js Viral Frontend Design
 
-A practical guide for building production-grade interfaces and experimental interactive typography with **Pretext** and **Three.js**.
+## Purpose
 
-This guide assumes you want one of these outcomes:
+Use this skill to build web experiences where **text is a first-class physical material**, not just DOM content.
 
-1. **Fast, accurate multiline text layout** without DOM reflow.
-2. **3D or pseudo-3D presentation** of that text in a browser.
-3. **Interactive typography**: swarm, physics, destruction, billboards, panels, tunnels, games, or head-coupled scenes.
-4. A build that can still ship as a real landing page, docs surface, dashboard, or branded interactive site.
+The goal is to combine:
 
----
+- **Pretext** for fast, accurate text measurement and line layout
+- **Three.js** for spatial rendering, particles, cards, and scene composition
+- optional **Canvas 2D** for hot-path text games and destruction systems
+- optional **React Three Fiber** when a React scene architecture is genuinely useful
+- optional **Yoga/Textura-style layout engines** when you need DOM-free multi-region layout
 
-## 1. What each tool is for
+This skill is for interfaces that need to feel:
 
-### Pretext
-Pretext is a **JS/TS multiline text measurement and layout engine**. It avoids DOM reads like `getBoundingClientRect()` and `offsetHeight`, and instead measures text once and then computes layout from cached widths. It supports mixed bidi text, emoji, and common browser text behavior. Use it when you need exact line wrapping and height **without** paying DOM layout costs.
-
-Best at:
-- measuring paragraph height for dynamic UI
-- computing line breaks for canvas / SVG / WebGL text rendering
-- routing text around variable widths or obstacles
-- interactive text systems where you need stable “home positions” for letters/lines
-
-Not a full renderer:
-- it does **not** draw the final text for you
-- it does **not** replace box layout or scene graph logic
-- it does **not** eliminate the need for accessibility fallbacks
-
-### Three.js
-Three.js is the **rendering and scene orchestration layer**. Use it when text must behave like a visual object: planes, sprites, particles, panels, cards, instanced glyphs, or camera-facing labels.
-
-Best at:
-- scene graph and cameras
-- billboards and text panels
-- instancing / batching for many glyph objects
-- postprocessing, perspective tricks, shaders, and hybrid 2D/3D compositions
-- WebGL today, optional WebGPU path when you actually need TSL / compute
-
-### The right mental model
-Use **Pretext for text intelligence** and **Three.js for visual embodiment**.
-
-Pretext decides:
-- where lines break
-- how tall the block is
-- what each line/glyph’s logical home position should be
-
-Three.js decides:
-- how that text appears in space
-- how it reacts to camera, physics, cursor, hover, lighting, and motion
+- editorial but alive
+- interactive but readable
+- experimental but intentional
+- viral without being random
 
 ---
 
-## 2. Current ecosystem snapshot (March 2026)
+## What Pretext is for
 
-### Pretext
-- Install: `npm install @chenglou/pretext`
-- Primary APIs:
-  - `prepare()` + `layout()` for height / line count
-  - `prepareWithSegments()` + `layoutWithLines()` for explicit line layout
-  - `layoutNextLine()` for routing text one line at a time
-- Rendering targets supported by the workflow: DOM, Canvas, SVG, WebGL, and eventually server-side.
+Pretext is a text layout engine for the browser that lets you measure and lay out text without using DOM layout as the hot path.
 
-### Three.js
-- Current homepage release shown by official site: **r183**.
-- Use **WebGLRenderer** for maximum compatibility and maturity.
-- Use **WebGPURenderer** only when you specifically need:
-  - TSL / node materials
-  - compute shaders
-  - advanced WebGPU-only pipelines
-- `WebGPURenderer` can fall back to a WebGL 2 backend when WebGPU is unavailable.
+Use Pretext when you need:
 
-### React stack
-If you are using React:
-- `@react-three/fiber` is still the cleanest React integration for Three.js.
-- The current README says **r3f v9 pairs with React 19**.
-- The releases page also shows active **v10** work and experimental features.
+- deterministic multiline text layout
+- per-line or per-glyph positioning
+- layout-driven animation and physics
+- canvas/WebGL text systems that still wrap correctly
+- custom editorial, ASCII, or obstacle-aware typography systems
 
-Recommendation:
-- **Vanilla Three.js** for standalone landing pages, microsites, demos, and one-file prototypes.
-- **R3F** for app-scale scenes, reusable scene components, and complex stateful UI.
+### Core API shapes
 
----
+Use these functions depending on the goal:
 
-## 3. Official docs and high-value references
+- `prepare()` → fast preparation for basic text measurement
+- `layout()` → get multiline layout at a given width
+- `prepareWithSegments()` → prepare text while exposing segment-aware detail for richer rendering
+- `layoutWithLines()` → get explicit per-line layout output
+- `layoutNextLine()` → incremental/manual line walking for custom layout flows
+- `walkLineRanges()` → traverse ranges for custom pipelines
 
-### Pretext
-- Repo / README: https://github.com/chenglou/pretext
-- Live demos hub: https://chenglou.me/pretext/
-- Variable typographic ASCII demo: https://chenglou.me/pretext/variable-typographic-ascii/
+### Current implementation guidance
 
-### Three.js
-- Docs: https://threejs.org/docs/
-- Manual: https://threejs.org/manual/
-- Examples: https://threejs.org/examples/
-- WebGPURenderer docs: https://threejs.org/docs/pages/WebGPURenderer.html
-- InstancedMesh docs: https://threejs.org/docs/pages/InstancedMesh.html
-- BatchedMesh docs: https://threejs.org/docs/pages/BatchedMesh.html
-- CanvasTexture docs: https://threejs.org/docs/pages/CanvasTexture.html
-- Billboards / Sprite manual: https://threejs.org/manual/en/billboards.html
+- Use `prepare()` as the opaque fast path for simple wrapped text.
+- Use `prepareWithSegments()` when your render path needs manual line ranges, grapheme-aware effects, or custom glyph bodies.
+- Use `layoutWithLines()` when you want the whole paragraph resolved at once.
+- Use `layoutNextLine()` for editorial engines, streaming flows, custom pagination, and obstacle-aware relayout loops.
+- Preserve the rich line model instead of flattening everything immediately.
+- Cache prepared results and only re-run layout when width/font/content actually changes.
+- Keep `homeX/homeY` separate from live positions in all animated systems.
 
-### React helpers
-- React Three Fiber: https://github.com/pmndrs/react-three-fiber
-- Drei helpers: https://drei.docs.pmnd.rs/
+### Docs
 
-### Relevant pattern repo
-- Off-axis / head-coupled perspective demo: https://github.com/icurtis1/off-axis-sneaker
+- Pretext repo: https://github.com/chenglou/pretext
+- Demo gallery: https://chenglou.me/pretext/
 
 ---
 
-## 4. What modern use cases actually make sense
+## What Three.js is for
 
-The 2026 trap is building something flashy that ships badly. Use the right pattern for the job.
+Three.js should be used for:
 
-### A. DOM-first, Pretext-assisted UI
-**Best for:** dashboards, cards, editorial layout, docs, product UI, responsive text systems.
+- 3D camera composition
+- particle systems
+- glyph or card instancing
+- lighting and depth
+- background space and atmospheric scenes
+- morphing between readable forms and dynamic states
 
-Pattern:
-- Pretext computes height / lines.
-- DOM renders the text.
-- Three.js is optional and only used for hero moments, badges, or spatial layers.
+### Renderer choice
 
-Why choose it:
-- best accessibility
-- easiest SEO
-- least fragile
-- easiest to ship in production
+Use **WebGLRenderer** by default.
 
-Examples of what this unlocks:
-- exact accordion heights
-- obstacle-aware headlines
-- rich text blocks with stable line breaks
-- no reflow guessing for virtualization or anchored scroll preservation
+Use **WebGPURenderer** only when you know you need modern node-material / TSL workflows or future-facing experiments and you accept compatibility tradeoffs.
 
-### B. Canvas / SVG-first typography system
-**Best for:** custom text treatments, diagrams, games, particle systems, high-frequency animation.
+### Important performance primitives
 
-Pattern:
-- Pretext computes line breaks and positions.
-- Canvas or SVG draws the text.
-- Physics or particles move letters relative to their home positions.
+- `InstancedMesh` for repeated glyph quads/cards/particles
+- texture atlases or canvas-texture panels instead of one mesh per letter when possible
+- pooled particles, not DOM spam
+- one clear frame loop, not several competing loops
+- typed arrays for large mutable systems
 
-Why choose it:
-- much cheaper than live DOM reads in hot loops
-- easiest path to “text as simulation”
-- clean for ASCII / typographic experiments
+### Docs
 
-### C. Three.js text panels and camera-facing labels
-**Best for:** scene labels, spatial UI, branded 3D landing pages, head-coupled typography.
-
-Pattern:
-- Pretext computes lines.
-- You draw lines onto a canvas.
-- Turn the canvas into a `CanvasTexture`.
-- Present it as a plane or `Sprite` in Three.js.
-
-Why choose it:
-- easiest production-safe bridge between accurate text layout and 3D space
-- works well for hero overlays, cards, section labels, HUD, labels, info panels
-
-### D. Glyph-level 3D / swarm / destruction
-**Best for:** hero art, typography games, swarm titles, “breaker” sections, reactive logos.
-
-Pattern:
-- Pretext computes line/glyph home positions.
-- Each glyph becomes an object or particle body.
-- Three.js handles motion, camera, lighting, and composition.
-
-Why choose it:
-- strongest visual payoff
-- excellent for memorable hero interactions
-- hardest to keep readable and performant
-
-### E. Head-coupled / off-axis spatial text
-**Best for:** experimental immersive product pages, installations, XR-adjacent experiences.
-
-Pattern:
-- Pretext lays out text panels.
-- Three.js places them in space.
-- Face tracking updates the camera.
-
-Why choose it:
-- creates a “window into 3D space” effect
-- feels premium and novel
-- should remain optional, never mandatory, for a production landing page
+- Three.js docs: https://threejs.org/docs/
+- WebGLRenderer: https://threejs.org/docs/pages/WebGLRenderer.html
+- WebGPURenderer: https://threejs.org/docs/pages/WebGPURenderer.html
+- InstancedMesh: https://threejs.org/docs/pages/InstancedMesh.html
+- TSL: https://threejs.org/docs/pages/TSL.html
 
 ---
 
-## 5. What the official Pretext demos are really telling you
+## When to use Canvas 2D instead of Three.js
 
-The official demos are not random toys. They point to concrete design patterns:
+Do **not** force Three.js into every problem.
 
-- **Accordion** → Pretext is good for DOM UI where you need exact text height.
-- **Bubbles** → multiline “shrink wrap” and tighter text containers.
-- **Dynamic Layout / Editorial Engine** → route text through changing widths, obstacles, and columns.
-- **Variable Typographic ASCII** → use measured glyph widths, not fake monospace assumptions, for typographic image fields.
-- **Justification Comparison** → text layout quality is a product feature, not just a rendering detail.
-- **Rich Text** → inline chips, links, code spans, and wrapped rich content can remain layout-coherent.
+Use **Canvas 2D** when you need:
 
-Design takeaway:
-**Pretext is not just for “measuring paragraphs.” It is a layout primitive for custom UI systems.**
+- brick-breaker / arcade mechanics
+- lots of glyph sprites with simple forces
+- direct pixel control
+- fast text destruction / reconstruction
+- text fire, embers, sparks, smoke, or heat states
+- low-overhead prototypes
 
----
+Use **Three.js** when you need:
 
-## 6. Choosing a rendering architecture
+- camera parallax
+- depth cues
+- mesh lighting
+- object-space transitions
+- layered foreground / midground / background choreography
+- 3D cards, tunnels, floating panels, or typographic sculpture
 
-## Option 1 — Best default: DOM + Three.js overlay
-Use when the page must still be a page.
-
-Architecture:
-- DOM for body copy, links, buttons, SEO, accessibility
-- Pretext for measurement and line control where needed
-- Three.js only for hero, labels, reactive overlays, particles
-
-Pros:
-- easiest production path
-- best UX resilience
-- easiest mobile fallback
-
-Cons:
-- strongest effects limited to overlay zones
-
-Recommended for:
-- branded landing pages
-- startup / token / product sites
-- docs homepages with one “wow” moment
-
-## Option 2 — CanvasTexture panels in Three.js
-Use when text needs spatial presence but still behaves like blocks.
-
-Architecture:
-- Pretext computes line layout
-- offscreen canvas draws the text block
-- `CanvasTexture` feeds planes or sprites
-
-Pros:
-- simple and robust
-- easy to animate in 3D
-- fast enough for many panels if textures are reused carefully
-
-Cons:
-- per-frame texture updates can get expensive
-- text selection / copy is gone unless you duplicate DOM text elsewhere
-
-Recommended for:
-- HUDs
-- scene labels
-- hero taglines
-- project cards in 3D
-
-## Option 3 — Glyph objects with InstancedMesh
-Use when many glyphs share the same geometry/material.
-
-Architecture:
-- build a glyph atlas or small set of shared quad geometry
-- map glyph UVs into a single texture atlas
-- store per-glyph transforms/colors via instancing
-
-Pros:
-- best for thousands of moving glyph objects
-- fewer draw calls
-- strong fit for swarms and destruction
-
-Cons:
-- more setup
-- texture atlas management required
-- per-glyph interaction logic gets more complex
-
-Recommended for:
-- swarm logos
-- letter particles
-- “text breaks apart” hero effects
-
-## Option 4 — Mixed geometries with BatchedMesh
-Use when objects do not share the same geometry but do share material.
-
-Pros:
-- fewer draw calls than many separate meshes
-- good when your scene mixes many simple shapes
-
-Cons:
-- less direct than instancing for pure glyph systems
-
-Recommended for:
-- decorative mixed scenes around typography
-- UI modules that are not purely glyph quads
-
-## Option 5 — WebGPU / compute-heavy systems
-Use only when you truly need it.
-
-Pros:
-- compute shaders
-- advanced node materials / TSL
-- very large particle fields and GPU simulation potential
-
-Cons:
-- extra complexity
-- not always worth it for a landing page
-- still requires fallback thinking
-
-Recommended for:
-- very large GPU typography simulations
-- fluid / particle systems that exceed comfortable CPU budgets
-- research-grade or showcase work
+Use **hybrid DOM + Canvas/Three.js** for most production-facing viral sites.
 
 ---
 
-## 7. Recommended production flows
+## Best architecture patterns
 
-## Flow A — Production landing page with one hero interaction
-Use this unless you know you need something else.
+### 1. DOM shell + WebGL hero
 
-Stack:
-- HTML/CSS/JS or Next.js
-- Pretext for line measurement and selective layout control
-- Three.js for the hero and maybe one mini-game section
+Best default for launch pages.
 
-Implementation:
-1. Keep main content in DOM.
-2. Use Pretext for hero title layout and any fancy side rails / labels.
-3. Render hero text to canvas textures or glyph instances.
-4. Add one signature interaction: swarm, fracture, stitch-back, hover shear.
-5. Keep CTA and token/project information readable and clickable in DOM.
-6. Add reduced-motion and no-WebGL fallback.
+- DOM handles navigation, sections, CTAs, and accessibility
+- Three.js owns the hero and maybe one interlude section
+- Pretext drives typographic layout for hero overlays or transition states
 
-Why it works:
-- gives you spectacle without sacrificing the rest of the site
+### 2. DOM shell + Canvas game interlude
 
-## Flow B — Typographic playground / game
-Stack:
-- Vite + TypeScript
-- Pretext + Canvas 2D or Three.js
+Best for text-destruction toys.
 
-Implementation:
-1. Measure text once with `prepareWithSegments()`.
-2. Build home positions for glyphs or lines.
-3. Simulate velocity, rotation, spring-to-home, and optional fire/destruction state.
-4. Use a main loop with no DOM reads in the hot path.
-5. Re-run measurement only on resize, content change, or font change.
+- DOM handles content
+- Canvas 2D runs a contained game scene
+- Pretext provides line/glyph home positions and collision boxes
 
-Why it works:
-- cleanest path to dragon / breaker / swarm / ASCII experiments
+### 3. Canvas-first editorial scene
 
-## Flow C — Spatial text panels / head-coupled scene
-Stack:
-- Three.js or R3F
-- Pretext
-- optional MediaPipe face tracking
+Best for bold experiments.
 
-Implementation:
-1. Layout text blocks with Pretext.
-2. Draw to canvas textures.
-3. Map textures to planes or sprites in 3D.
-4. If head-coupled, update camera from tracked landmarks.
-5. Keep a normal non-tracked fallback camera.
+- one canvas
+- all text measured once with Pretext
+- render loop updates positions, particles, collisions, overlays
 
-Why it works:
-- strong immersive effect without needing per-glyph 3D everywhere
+### 4. Textura-style DOM-free layout scene
 
----
+Best when text must flow across regions without DOM layout.
 
-## 8. Core Pretext APIs you will actually use
+- Pretext handles line measurement
+- Yoga-style constraints handle block layout
+- render target can be Canvas, DOM overlays, or Three.js cards
+- useful for magazines, dashboards, split panels, shape-aware editorial pages, and reactive obstacle layouts
 
-## `prepare(text, font, options?)`
-Use when you need:
-- one-time text analysis and measurement
-- later repeated `layout()` calls at different widths
+### 5. R3F scene modules inside React app
 
-```ts
-import { prepare, layout } from '@chenglou/pretext'
+Best when the product already uses React and scene state should live inside the component graph.
 
-const prepared = prepare('Hello world', '16px Inter')
-const { height, lineCount } = layout(prepared, 320, 22)
-```
+Use R3F when:
 
-## `prepareWithSegments(text, font, options?)`
-Use when you need explicit lines, ranges, or routing.
+- the team already builds in React
+- scene state should react to app state
+- composition benefits from reusable components
 
-```ts
-import { prepareWithSegments, layoutWithLines } from '@chenglou/pretext'
+Avoid R3F when:
 
-const prepared = prepareWithSegments('Hello world', '18px Inter')
-const { lines } = layoutWithLines(prepared, 320, 26)
-```
+- the whole site is a single static HTML demo
+- the agent needs the lowest-friction standalone output
+- React adds more ceremony than value
 
-## `layoutNextLine(...)`
-Use when width changes from line to line.
+### R3F notes
 
-Ideal for:
-- text around images
-- obstacle-aware titles
-- custom editorial flow
+- `@react-three/fiber@8` pairs with React 18
+- `@react-three/fiber@9` pairs with React 19
+- current releases also show active v10 alpha work
 
-## `walkLineRanges(...)`
-Use when you want widths and cursors without reconstructing strings.
+Docs:
 
-Useful for:
-- shrink-wrap cards
-- glyph position extraction
-- custom drawing passes
-
-## Options and caveats
-- use `{ whiteSpace: 'pre-wrap' }` when textarea-like behavior matters
-- avoid `system-ui` for layout accuracy on macOS; use a named font
-- sync the `font` string with your real CSS font shorthand
-- sync `lineHeight` with your actual visual line-height
+- https://r3f.docs.pmnd.rs/getting-started/introduction
+- https://r3f.docs.pmnd.rs/getting-started/installation
+- https://github.com/pmndrs/react-three-fiber/releases
 
 ---
 
-## 9. Practical Three.js patterns for text
+## Ecosystem patterns agents should borrow
 
-## Pattern A — CanvasTexture paragraph panel
-Use for:
-- section labels
-- info cards
-- camera-facing annotations
+### A. Textura pattern — DOM-free multi-block layout
 
-Pseudo-flow:
-1. Use Pretext to compute lines.
-2. Draw each line onto an offscreen canvas.
-3. Create a `CanvasTexture`.
-4. Place texture on a `PlaneGeometry` or `Sprite`.
+Borrow this when you need **real layout**, not just hero tricks.
 
-```ts
-const texture = new THREE.CanvasTexture(canvas)
-const material = new THREE.SpriteMaterial({ map: texture, transparent: true })
-const sprite = new THREE.Sprite(material)
-scene.add(sprite)
-```
+Core idea:
 
-When to prefer `Sprite`:
-- label should always face camera
+- use Pretext for text measurement
+- use Yoga-style constraints for block layout
+- render without relying on DOM layout in the hot path
 
-When to prefer plane mesh:
-- label should exist in stable world orientation
-- you want perspective distortion or custom shaders
+Good for:
 
-## Pattern B — Glyph quads + InstancedMesh
-Use for:
-- swarms
-- fracture effects
-- reactive titles
-- destruction and stitch-back
+- magazine layouts
+- dashboards with precise columns
+- spatial editorial spreads
+- obstacle-aware cards and pull quotes
+- future “AI-native” UI systems that reflow continuously
 
-Data model per glyph:
-- char / atlas index
+Agent rule:
+
+- use this pattern when the challenge is **layout orchestration**
+- do not reimplement CSS flexbox poorly unless you truly need DOM-free control
+- preserve a separation between block layout and glyph animation
+
+### B. Pinch-Type pattern — mobile text pinch resizing
+
+Borrow this when the design depends on **large expressive text on phones**.
+
+Core idea:
+
+- intercept pinch behavior
+- resize actual text metrics instead of browser page zoom
+- re-run Pretext layout at the new font size
+- keep copy crisp and readable instead of shrinking the whole scene
+
+Good for:
+
+- mobile hero wordmarks
+- kiosk/editorial text pages
+- reading-centric prototypes
+- phone-first experimental microsites
+
+Agent rule:
+
+- do not rely on browser zoom for typographic experiences
+- implement a controlled text-scale state and re-layout pipeline
+- always clamp min/max sizes and preserve readability
+
+### C. Breaker pattern — text as bricks
+
+Borrow this when you need a **playable destruction mechanic**.
+
+Core idea:
+
+- words or glyph clusters become bricks
+- Pretext provides exact bounds
+- ball/projectile impacts break text apart
+- particles and letters inherit force from the impact point
+
+Good for:
+
+- mini-games
+- hero interludes
+- reveal transitions
+- promotional toys
+
+Agent rule:
+
+- keep the game contained
+- destruction should recover or reset cleanly
+- prefer Canvas 2D unless real depth is materially important
+
+### D. Dokobot pattern — instant obstacle-aware relayout playground
+
+Borrow this when you need to **prototype interaction rules quickly**.
+
+Core idea:
+
+- drag a blocking object or icon
+- re-run layout immediately
+- watch text wrap around moving constraints
+- use it as a sandbox before building the final art direction
+
+Good for:
+
+- debugging line logic
+- experimenting with collision regions
+- building custom pull-quote systems
+- testing text/icon swaps
+
+Agent rule:
+
+- make a fast playground first if layout complexity is unclear
+- lock in layout rules before spending time on polish
+
+### E. Variable Typographic ASCII pattern
+
+Borrow this when you need **ambient systems** that feel alive but still typographic.
+
+Core idea:
+
+- sample a field or image
+- choose characters based on brightness and measured width
+- preserve shape in proportional type, not just monospace
+- use it for rails, signals, masks, side panels, and decorative avatars
+
+Good for:
+
+- side rails
+- terminal / signal panels
+- ambient HUD systems
+- mascots or symbols built from text primitives
+
+Agent rule:
+
+- keep ambient ASCII secondary to the main hero
+- prefer sparse, legible, slow-moving systems over noisy spam
+
+### F. Editorial / magazine-style flow around shapes
+
+Borrow this when the experience should feel **useful and premium**, not just chaotic.
+
+Core idea:
+
+- text flows through multiple columns
+- text avoids obstacles or shapes
+- pagination or line-walking remains cheap
+- 3D objects or masks influence layout without destroying readability
+
+Good for:
+
+- article pages
+- campaign microsites
+- creative docs
+- product storytelling
+
+Agent rule:
+
+- use this pattern to add credibility and usefulness
+- combine one experimental hero with one disciplined editorial section
+
+---
+
+## Modern high-value use cases
+
+### 1. Typographic hero organism
+
+A large wordmark or symbol made of glyphs/particles that:
+
+- holds a readable resting state
+- reacts to cursor proximity
+- breaks under force
+- reforms cleanly
+
+### 2. Text-as-physics material
+
+Every glyph becomes a body with:
+
 - home position
-- current position
 - velocity
 - rotation
-- scale
-- burn / highlight / health state
+- spring force
+- collision response
+- burn / damage / dissolve state
 
-Simulation loop:
-- attractor forces
-- spring-to-home
-- damping
-- collision or neighborhood separation
-- optional click shockwave or flame cone
+### 3. Variable typographic ASCII systems
 
-## Pattern C — Text tunnel / cards / facades
-Use for:
-- branded background depth
-- “3D text cards” without per-glyph cost
+Use Pretext to precisely lay out monospace or variable-width ASCII compositions, then animate opacity, depth, spacing, or replacement maps.
 
-Build panels as canvas textures, then place them in z-depth layers.
-You get 80% of the visual payoff of 3D typography with much less complexity.
+### 4. Shape-aware editorial layouts
 
----
+Text flows around masks, cards, sprites, or 3D object projections without DOM measurement bottlenecks.
 
-## 10. Modern interaction recipes
+### 5. Breakout / arcade text systems
 
-## Recipe 1 — Swarm title
-Goal:
-A wordmark that starts readable, drifts toward cursor, tears open under force, and reforms.
+Words or glyphs become exact collision objects that can shatter, slide, ignite, and return.
 
-Implementation:
-- Pretext computes line/glyph home positions
-- each glyph has current position + velocity
-- apply:
-  - cursor attract / repel
-  - spring-to-home
-  - light noise / curl
-  - click shockwave
-- render as instanced quads or canvas glyphs
+### 6. Mobile text-resize experiences
 
-Key production rule:
-Always give the system a readable resting state.
-
-## Recipe 2 — Breaker section
-Goal:
-A mini-game where text bricks break into letter shards.
-
-Implementation:
-- Pretext lays out each brick’s text exactly
-- each brick can either:
-  - be a single panel until hit, then explode into glyph bodies
-  - or always be per-glyph bodies grouped under a brick bound
-
-Recommended hybrid:
-- render stable bricks as panels for speed
-- spawn glyph shards only on impact
-
-## Recipe 3 — Side rails / matrix rails
-Goal:
-Ambient side columns of living ASCII / token / brand language.
-
-Implementation:
-- use Pretext to wrap measured lines into a narrow column width
-- animate vertical offset, glow, and occasional character swaps
-- keep as canvas panels or DOM with shader overlay
-
-This is usually a **panel problem**, not a glyph-instancing problem.
-
-## Recipe 4 — Head-coupled panels
-Goal:
-Text panels feel physically behind the screen.
-
-Implementation:
-- Pretext → canvas textures → planes in scene
-- camera updated from head pose
-- add calibration + smoothing
-- keep optional toggle and fallback
+Large hero text or reading views can resize responsively via intentional pinch handling, not browser zooming.
 
 ---
 
-## 11. Performance rules that matter
+## Clear execution flows for agents
 
-1. **Measure once, animate many times.**
-   Pretext should run on content/font/width changes, not every frame.
+### Flow A — build a viral hero
 
-2. **Keep DOM out of hot loops.**
-   Do not combine per-frame physics with live DOM measurement.
+1. Choose the calm readable form.
+2. Measure text with Pretext.
+3. Create glyph bodies or particle anchors.
+4. Define one local interaction force.
+5. Add spring recovery.
+6. Add one stronger disruption mode.
+7. Tune idle readability before tuning chaos.
 
-3. **Choose the right granularity.**
-   - paragraph panel → cheapest
-   - line objects → moderate
-   - glyph objects → expensive
+### Flow B — build a breaker/game scene
 
-4. **Do not update textures every frame unless necessary.**
-   Static text can live on static textures.
+1. Use Pretext to measure words or glyph groups.
+2. Convert blocks into collision units.
+3. Implement the ball/attacker logic.
+4. Spawn particles only on impact.
+5. Reset/reform after each run.
+6. Keep it bounded and shareable.
 
-5. **Use instancing when many glyphs share the same geometry/material.**
+### Flow C — build a DOM-free layout section
 
-6. **Use batching when materials are shared but geometries differ.**
+1. Use Pretext to prepare text.
+2. Use Yoga/Textura-style constraints for block positions.
+3. Materialize lines into regions.
+4. Optionally render regions as Three.js cards or Canvas panels.
+5. Reflow only on width/content/obstacle changes.
 
-7. **Pause expensive loops when hidden or offscreen.**
+### Flow D — build a mobile-safe expressive text system
 
-8. **Build a reduced-motion mode from day one.**
-
-9. **Duplicate critical content in real DOM if it must remain selectable, searchable, or accessible.**
-
-10. **For landing pages, isolate the expensive system to the hero and one game/interlude.**
-
----
-
-## 12. Accessibility and resilience
-
-Never let the cool layer become the only layer.
-
-For production pages:
-- keep core CTA text in DOM
-- keep a no-WebGL fallback
-- keep keyboard navigation intact
-- respect `prefers-reduced-motion`
-- allow the hero effect to quiet down automatically on slow devices
-- avoid webcam permissions unless the effect is central and optional
-
-Practical rule:
-If the page must convert, **the spectacle is a layer, not the foundation**.
+1. Define text scale state.
+2. Clamp scale bounds.
+3. Re-run Pretext layout on scale changes.
+4. Keep visual effects lighter than desktop.
+5. Do not let hero decoration block reading.
 
 ---
 
-## 13. Common mistakes
+## Performance rules
 
-### Mistake 1
-Using Pretext as if it were a font renderer.
-
-Fix:
-Use it to compute layout; use canvas / SVG / Three.js to render.
-
-### Mistake 2
-Making every paragraph a live 3D glyph field.
-
-Fix:
-Reserve glyph-level simulation for hero moments and games.
-
-### Mistake 3
-Recomputing layout every frame.
-
-Fix:
-Cache prepared text and only re-layout on width/content/font changes.
-
-### Mistake 4
-Choosing WebGPU too early.
-
-Fix:
-Start with WebGLRenderer unless you clearly need compute / TSL.
-
-### Mistake 5
-Forgetting that readability is part of the design.
-
-Fix:
-Every effect should settle into a clean readable state.
-
-### Mistake 6
-Using `system-ui` and expecting perfect metric parity on macOS.
-
-Fix:
-Use a named font.
+- measure text once, animate many times
+- never do DOM reads in the hot path if the point of the system is DOM-free text
+- pool particles and effect sprites
+- batch repeated geometry with `InstancedMesh`
+- use Canvas 2D for dense collision-heavy glyph systems
+- use WebGL for depth, staging, and atmosphere
+- tune mobile density separately
+- pause or reduce hidden/offscreen work
 
 ---
 
-## 14. Build blueprints
+## Design rules
 
-## Blueprint A — Standalone HTML hero prototype
-Good for:
-- one-file experiments
-- token landing hero
-- fast iteration
-
-Stack:
-- `index.html`
-- inline CSS/JS
-- `three.min.js` or ESM import
-- Pretext via npm build step or bundler
-
-Structure:
-- DOM shell for content
-- fixed hero canvas
-- JS creates Three.js scene
-- Pretext computes title lines / positions
-- scene animates title glyphs
-
-## Blueprint B — Vite + TypeScript experimental app
-Good for:
-- playgrounds
-- typographic games
-- internal R&D
-
-Recommended folders:
-
-```text
-src/
-  pretext/
-    layout.ts
-    glyphs.ts
-  scene/
-    renderer.ts
-    camera.ts
-    hero.ts
-    breaker.ts
-  systems/
-    physics.ts
-    interactions.ts
-    particles.ts
-  ui/
-    controls.ts
-  main.ts
-```
-
-## Blueprint C — React / R3F production site
-Good for:
-- componentized product site
-- CMS-fed content with one or two 3D zones
-
-Recommended split:
-- `HeroScene.tsx`
-- `TextPanel.tsx`
-- `GlyphField.tsx`
-- `usePretextLayout.ts`
-- DOM sections for everything critical
+- text must be readable in a calm state
+- use one dominant interaction, not five competing ones
+- ambient systems should support the hero, not duplicate it
+- premium motion is about recovery timing and hierarchy, not just force
+- experimental sections need one stable counterweight
+- do not let technical cleverness erase editorial clarity
 
 ---
 
-## 15. Implementation checklist
+## Common mistakes
 
-### Before coding
-- choose renderer strategy: DOM hybrid, panel textures, or glyph field
-- choose fallback strategy
-- lock fonts early
-- define whether text must be selectable / SEO-visible
-
-### During layout
-- cache `prepare()` / `prepareWithSegments()` results
-- keep font strings exact
-- keep line-height exact
-- re-layout only on meaningful changes
-
-### During rendering
-- separate layout data from render data
-- keep simulation state minimal
-- use instancing or batching for large counts
-- reuse textures and materials
-
-### Before ship
-- test reduced motion
-- test mobile layout
-- test resize reflow
-- test hidden-tab pause
-- test readability at rest
-- test no-WebGL fallback
+- treating Pretext as a buzzword instead of the actual layout engine
+- using Three.js for everything, including problems Canvas 2D handles better
+- making every glyph an individual mesh when instancing or sprites would do
+- duplicating hero copy everywhere as decoration
+- making the entire page chaotic instead of containing disruption locally
+- forgetting a readable idle state
+- ignoring mobile density and gesture behavior
 
 ---
 
-## 16. What I would recommend by project type
+## Resource set agents should inspect first
 
-### Marketing / landing page
-Use:
-- DOM-first page
-- Pretext-powered hero typography
-- Three.js only in hero + one interlude
-- CanvasTexture panels or limited glyph field
+### Core
 
-### Experimental art / viral demo
-Use:
-- Vite + TS
-- Pretext + canvas or Three.js glyph system
-- full simulation loop
-- less concern for SEO, more concern for pacing and spectacle
+- Pretext: https://github.com/chenglou/pretext
+- Pretext demos: https://chenglou.me/pretext/
+- Three.js docs: https://threejs.org/docs/
+- Yoga: https://github.com/facebook/yoga
 
-### Product UI / dashboard
-Use:
-- Pretext for measurement only
-- minimal or no Three.js
-- maybe one lightweight overlay effect
+### Ecosystem references
 
-### XR-adjacent / installation / head-coupled demo
-Use:
-- Pretext panels in Three.js
-- optional MediaPipe
-- calibration system
-- strong fallback path
+- Textura repo: https://github.com/razroo/textura
+- Textura demo: https://razroo.github.io/textura/
+- Pinch-Type repo (inspect if available): https://github.com/lucascrespo23/pinch-type
+- Dokobot demo repo: https://github.com/dokobot/pretext-demo
+- Breaker demo variant: https://pretext-breaker.thedevbelowstairs.com
+- Variable Typographic ASCII: https://chenglou.me/pretext/variable-typographic-ascii/
+- Pagination demo reference: https://pretext-stuff.solarise.dev/pagination.html
 
 ---
 
-## 17. Minimal examples
+## Preferred deliverables
 
-### Example: measuring text height
+A good agent using this skill should ship:
 
-```ts
-import { prepare, layout } from '@chenglou/pretext'
+- a standalone HTML prototype, or
+- a Vite + TypeScript prototype, or
+- a focused React/R3F prototype when React state sharing is actually useful
 
-const prepared = prepare('SYSTEM // $TACHI', '16px "Share Tech Mono"')
-const { height, lineCount } = layout(prepared, 220, 20)
-console.log({ height, lineCount })
-```
+The result should be:
 
-### Example: drawing laid-out lines into a canvas
-
-```ts
-import { prepareWithSegments, layoutWithLines } from '@chenglou/pretext'
-
-const font = '18px Inter'
-const prepared = prepareWithSegments('CRAB-SWARM\nALWAYS ON.', font, { whiteSpace: 'pre-wrap' })
-const { lines, height } = layoutWithLines(prepared, 320, 24)
-
-canvas.width = 320
-canvas.height = Math.ceil(height)
-ctx.font = font
-ctx.fillStyle = '#ffffff'
-ctx.textBaseline = 'top'
-
-for (let i = 0; i < lines.length; i++) {
-  ctx.fillText(lines[i].text, 0, i * 24)
-}
-```
-
-### Example: using the canvas as a Three.js texture
-
-```ts
-const texture = new THREE.CanvasTexture(canvas)
-texture.minFilter = THREE.LinearFilter
-texture.wrapS = THREE.ClampToEdgeWrapping
-texture.wrapT = THREE.ClampToEdgeWrapping
-
-const material = new THREE.SpriteMaterial({ map: texture, transparent: true })
-const sprite = new THREE.Sprite(material)
-sprite.scale.set(canvas.width * 0.01, canvas.height * 0.01, 1)
-scene.add(sprite)
-```
-
----
-
-## 18. Final recommendation
-
-If your goal is a **real shipped site**, do this:
-
-- Keep the page DOM-first.
-- Use Pretext where CSS or DOM measurement is not enough.
-- Use Three.js for the hero, labels, and one memorable interaction.
-- Use canvas textures for most spatial text.
-- Escalate to glyph instancing only for the moments that truly benefit from it.
-- Escalate to WebGPU only when you have already proven you need compute / TSL.
-
-If your goal is a **typographic toy or showcase**, do this:
-
-- Let Pretext define the home geometry.
-- Let a simulation disturb it.
-- Let Three.js or Canvas embody it.
-- Make the resting state readable.
-
-That is the modern Pretext + Three.js workflow that balances novelty, performance, and shippability.
+- readable at rest
+- dramatic under interaction
+- performant enough for short screen recordings
+- modular enough for another agent to extend quickly
